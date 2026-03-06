@@ -10,7 +10,7 @@ Claude Code 很强大，但它绑定在你的终端里。当你离开电脑 — 
 
 [OpenClaw](https://github.com/anthropics/openclaw) 这样的方案确实存在，但代价不小：需要部署和维护一整套 Web 服务栈，通过 Web 界面暴露开发环境有安全隐患，而且仅仅为了临时的移动办公需求去搭建一套重量级基础设施，实在是杀鸡用牛刀。
 
-这个 Bot 走了一条不同的路 — **轻量、零基础设施、默认安全**。它把 Claude Code SDK 接入 Telegram Bot（一个你手机上已经有的应用），让你拥有一个持久化的、永远在线的 Claude Code 会话。不需要 Web 服务器、不需要暴露端口、不需要额外的认证层。为一个项目目录启动一次，它就作为守护进程在后台运行 — 崩溃自动重启、Mac 重启后自动启动、依赖自动管理。Telegram 本身负责认证、加密和推送通知。
+这个 Bot 走了一条不同的路 — **轻量、零基础设施、默认安全**。它把 Claude Code SDK 接入 Telegram Bot（一个你手机上已经有的应用），让你拥有一个持久化的、永远在线的 Claude Code 会话。不需要 Web 服务器、不需要暴露端口、不需要额外的认证层。为一个项目目录启动一次，它就作为守护进程在后台运行 — 崩溃自动重启、依赖自动管理，并且在 macOS 上可选 launchd 开机自启。Telegram 本身负责认证、加密和推送通知。
 
 ## 功能特性
 
@@ -41,11 +41,11 @@ Claude Code 很强大，但它绑定在你的终端里。当你离开电脑 — 
 - 守护进程模式，崩溃自动重启（60 秒内连续崩溃 5 次则停止）
 - 一条命令安装 macOS launchd 开机自启（`--install`）
 - 基于 MD5 的依赖缓存 — `requirements.txt` 未变则跳过安装
-- 自动创建 venv、14 天日志自动清理、崩溃日志含退出码
+- 项目本地 Conda 环境初始化、14 天日志自动清理、崩溃日志含退出码
 
 ## 前置条件
 
-- **Python 3.11+**
+- **Conda** — Miniconda、Anaconda 或任何兼容且已将 `conda` 加入 `PATH` 的发行版
 - **Claude CLI** — 已安装并在 `$PATH` 中，或通过 `CLAUDE_CLI_PATH` 指定
 - **Telegram Bot Token** — 从 [@BotFather](https://t.me/BotFather) 获取
 - **ffmpeg** — 语音格式转换必需
@@ -54,19 +54,23 @@ Claude Code 很强大，但它绑定在你的终端里。当你离开电脑 — 
 ## 快速开始
 
 ```bash
-git clone https://github.com/terranc/claude-telegram-bot-bridge
+git clone https://github.com/ws1993/claude-telegram-bot-bridge
 cd claude-telegram-bot-bridge
 claude
 ```
 
-然后运行 `/setup`。Claude Code 会处理一切：系统检查、Bot Token 收集、依赖安装和配置。
+然后运行 `/setup`。Claude Code 会处理一切：系统检查、Bot Token 收集、Conda 环境创建、依赖安装和配置。
 
 > **注意：** 以 `/` 开头的命令（如 `/setup`）是 [Claude Code 技能](https://code.claude.com/docs/en/skills)。请在 `claude` CLI 提示符中输入，而非在普通终端中。
 
 设置完成后，启动 Bot：
 
 ```bash
+# macOS / Linux
 ./start.sh --path /path/to/your/project
+
+# Windows PowerShell
+.\start.ps1 --path E:\path\to\your\project
 ```
 
 <details>
@@ -75,16 +79,33 @@ claude
 如果你不想使用 Claude Code，可以直接运行安装脚本：
 
 ```bash
-git clone https://github.com/terranc/claude-telegram-bot-bridge
+git clone https://github.com/ws1993/claude-telegram-bot-bridge
 cd claude-telegram-bot-bridge
+
+# macOS / Linux
 ./setup.sh
+
+# Windows PowerShell
+.\setup.ps1
+
+# Windows CMD
+setup.bat
 ```
 
 然后启动 Bot：
 
 ```bash
+# macOS / Linux
 ./start.sh --path /path/to/your/project
+
+# Windows PowerShell
+.\start.ps1 --path E:\path\to\your\project
+
+# Windows CMD
+start.bat --path E:\path\to\your\project
 ```
+
+安装脚本默认会在仓库根目录创建本地 Conda 环境 `.conda`。如果你想改位置，在运行 `setup` 和 `start` 包装脚本前先设置 `CONDA_ENV_DIR`。
 
 </details>
 
@@ -99,6 +120,8 @@ cd claude-telegram-bot-bridge
 ./start.sh --path /path/to/project --install    # 安装为 macOS 开机自启服务
 ./start.sh --path /path/to/project --uninstall  # 移除开机自启服务
 ```
+
+在 Windows PowerShell 中，使用同样的参数调用 `.\start.ps1`；在 `cmd.exe` 中使用 `start.bat`。
 
 ## 使用场景
 
@@ -277,12 +300,13 @@ ffmpeg -version
 ```
 
 守护进程崩溃后自动重启，每次崩溃记录退出码和运行时间，60 秒内连续崩溃 5 次后停止重启。
+在 Windows PowerShell 中，把 `./start.sh` 替换成 `.\start.ps1`；在 `cmd.exe` 中使用 `start.bat`。
 
 ## 调试
 
 ```bash
 ./start.sh --path /path/to/project --debug
-# 或: BOT_DEBUG=1 python -m telegram_bot --path .
+# 或: conda run -p .conda python bot_launcher.py --path /path/to/project --debug
 ```
 
 启用完整控制台日志、逐会话聊天记录和 SDK 工具调用追踪。

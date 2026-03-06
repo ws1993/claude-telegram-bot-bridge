@@ -10,7 +10,7 @@ Claude Code is powerful, but it's bound to your terminal. When you step away fro
 
 Solutions like [OpenClaw](https://github.com/anthropics/openclaw) exist, but they come with trade-offs: a full web stack to deploy and maintain, potential security concerns with exposing your dev environment through a web interface, and heavyweight infrastructure that feels like overkill when you just want to quickly send Claude a message from your phone.
 
-This bot takes a different approach — **lightweight, zero-infrastructure, secure by default**. It connects Claude Code SDK to a Telegram bot (a messaging app you already have), so you get a persistent, always-on Claude Code session you can talk to from anywhere. No web server, no ports to expose, no extra auth layer. Start it once for a project directory, and it runs as a daemon in the background — surviving crashes, rebooting with your Mac, managing its own dependencies. Telegram itself handles authentication, encryption, and push notifications.
+This bot takes a different approach — **lightweight, zero-infrastructure, secure by default**. It connects Claude Code SDK to a Telegram bot (a messaging app you already have), so you get a persistent, always-on Claude Code session you can talk to from anywhere. No web server, no ports to expose, no extra auth layer. Start it once for a project directory, and it runs as a daemon in the background — surviving crashes, managing its own dependencies, and optionally auto-starting with launchd on macOS. Telegram itself handles authentication, encryption, and push notifications.
 
 ## Features
 
@@ -41,11 +41,11 @@ This bot takes a different approach — **lightweight, zero-infrastructure, secu
 - Daemon mode with auto-restart on crash (stops after 5 rapid crashes in 60s)
 - One-command macOS launchd auto-start on boot (`--install`)
 - MD5-based dependency caching — skips reinstall when `requirements.txt` is unchanged
-- Auto venv creation, 14-day log rotation, crash logging with exit codes
+- Project-local Conda environment bootstrap, 14-day log rotation, crash logging with exit codes
 
 ## Prerequisites
 
-- **Python 3.11+**
+- **Conda** — Miniconda, Anaconda, or a compatible distribution with `conda` on `PATH`
 - **Claude CLI** — installed and in `$PATH`, or specify via `CLAUDE_CLI_PATH`
 - **Telegram Bot Token** — from [@BotFather](https://t.me/BotFather)
 - **ffmpeg** — required for audio format conversion
@@ -54,19 +54,23 @@ This bot takes a different approach — **lightweight, zero-infrastructure, secu
 ## Quick Start
 
 ```bash
-git clone https://github.com/terranc/claude-telegram-bot-bridge
+git clone https://github.com/ws1993/claude-telegram-bot-bridge
 cd claude-telegram-bot-bridge
 claude
 ```
 
-Then run `/setup`. Claude Code will handle everything: system checks, bot token collection, dependency installation, and configuration.
+Then run `/setup`. Claude Code will handle everything: system checks, bot token collection, Conda environment creation, dependency installation, and configuration.
 
 > **Note:** Commands starting with `/` (like `/setup`) are [Claude Code skills](https://code.claude.com/docs/en/skills). Type them in the `claude` CLI prompt, not in your regular terminal.
 
 Once setup is complete, start the bot:
 
 ```bash
+# macOS / Linux
 ./start.sh --path /path/to/your/project
+
+# Windows PowerShell
+.\start.ps1 --path E:\path\to\your\project
 ```
 
 <details>
@@ -75,16 +79,33 @@ Once setup is complete, start the bot:
 If you prefer not to use Claude Code, run the installation script directly:
 
 ```bash
-git clone https://github.com/terranc/claude-telegram-bot-bridge
+git clone https://github.com/ws1993/claude-telegram-bot-bridge
 cd claude-telegram-bot-bridge
+
+# macOS / Linux
 ./setup.sh
+
+# Windows PowerShell
+.\setup.ps1
+
+# Windows CMD
+setup.bat
 ```
 
 Then start the bot:
 
 ```bash
+# macOS / Linux
 ./start.sh --path /path/to/your/project
+
+# Windows PowerShell
+.\start.ps1 --path E:\path\to\your\project
+
+# Windows CMD
+start.bat --path E:\path\to\your\project
 ```
+
+The setup scripts create a local Conda environment at `.conda`. If you need a different location, set `CONDA_ENV_DIR` before running the setup and start wrappers.
 
 </details>
 
@@ -99,6 +120,8 @@ Then start the bot:
 ./start.sh --path /path/to/project --install    # Install as macOS startup service
 ./start.sh --path /path/to/project --uninstall  # Remove startup service
 ```
+
+On Windows PowerShell, use the same flags with `.\start.ps1`. In `cmd.exe`, use `start.bat`.
 
 ## Usage Examples
 
@@ -280,12 +303,13 @@ Current reference pricing is about **$0.006/minute** of audio. Check OpenAI pric
 ```
 
 The daemon auto-restarts on crash, logs each crash with exit code and uptime, and stops restarting after 5 rapid crashes in 60 seconds.
+On Windows PowerShell, replace `./start.sh` with `.\start.ps1`. In `cmd.exe`, use `start.bat`.
 
 ## Debugging
 
 ```bash
 ./start.sh --path /path/to/project --debug
-# Or: BOT_DEBUG=1 python -m telegram_bot --path .
+# Or: conda run -p .conda python bot_launcher.py --path /path/to/project --debug
 ```
 
 Enables full console logging, per-session chat logs, and SDK tool call tracing.
